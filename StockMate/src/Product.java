@@ -16,6 +16,9 @@ public class Product {
     public int getId() {
         return id;
     }
+    public String getName() {
+    return name;
+}
 
     public void setQuantity(int quantity) {
         this.quantity = quantity;
