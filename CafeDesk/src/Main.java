@@ -1,3 +1,4 @@
+
 import java.util.Scanner;
 import java.util.NoSuchElementException;
 import service.CafeService;
@@ -9,9 +10,11 @@ public class Main {
         System.out.println("CafeDesk | Cafe ordering and billing");
         System.out.println("Build an order, check line totals and print a receipt.");
         System.out.println("Session data clears on exit.");
+
         try (Scanner scanner = new Scanner(System.in)) {
             InputHelper in = new InputHelper(scanner);
             CafeService service = new CafeService(in);
+
             while (true) {
                 System.out.println("""
 
@@ -22,15 +25,18 @@ public class Main {
                         4. Remove item
                         5. Generate bill
                         6. Start new order
-                        7. Exit""");
-                switch (in.number("Choice", 1, 7)) {
+                        7. Filter menu by category
+                        8. Exit""");
+
+                switch (in.number("Choice", 1, 8)) {
                     case 1 -> service.menu();
                     case 2 -> service.add();
                     case 3 -> service.show();
                     case 4 -> service.remove();
                     case 5 -> service.receipt();
                     case 6 -> service.start();
-                    case 7 -> {
+                    case 7 -> service.filterByCategory();
+                    case 8 -> {
                         System.out.println("Goodbye.");
                         return;
                     }

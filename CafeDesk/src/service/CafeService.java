@@ -1,3 +1,4 @@
+
 package service;
 
 import model.*;
@@ -28,7 +29,6 @@ public class CafeService {
         menu.add(new MenuItem(13, "Fruit Cup", "Desserts", new BigDecimal("50.00"), true));
         menu.add(new MenuItem(14, "Kulfi", "Desserts", new BigDecimal("40.00"), true));
         menu.add(new MenuItem(15, "Mango Tart", "Desserts", new BigDecimal("95.00"), false));
-
     }
 
     public void menu() {
@@ -36,6 +36,32 @@ public class CafeService {
         for (MenuItem item : menu) {
             System.out.printf("%-4d %-20s %-12s %8s  %s%n", item.getId(), item.getName(),
                     item.getCategory(), item.getPrice(), item.getAvailable() ? "Ready" : "Sold out");
+        }
+    }
+
+    /** Displays menu items belonging to the requested category. */
+    public void filterByCategory() {
+        String category = in.text("Enter category");
+        ArrayList<MenuItem> filteredMenu = new ArrayList<>();
+
+        for (MenuItem item : menu) {
+            if (item.getCategory().equalsIgnoreCase(category.trim())) {
+                filteredMenu.add(item);
+            }
+        }
+
+        if (filteredMenu.isEmpty()) {
+            System.out.println("No items found for category: " + category);
+            return;
+        }
+
+        System.out.printf("%-4s %-20s %-12s %8s  %s%n",
+                "ID", "Item", "Category", "INR", "Stock");
+
+        for (MenuItem item : filteredMenu) {
+            System.out.printf("%-4d %-20s %-12s %8s  %s%n",
+                    item.getId(), item.getName(), item.getCategory(),
+                    item.getPrice(), item.getAvailable() ? "Ready" : "Sold out");
         }
     }
 
