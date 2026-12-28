@@ -61,9 +61,15 @@ public class EmployeeService {
     public void list() {
         System.out.printf("%-6s %-20s %-16s %s%n", "ID", "Name", "Department", "Designation");
         for (Employee e : employees) {
-            System.out.printf("%-6d %-20.20s %-16.16s %.25s%n", e.getId(), e.getName(),
-                    e.getDepartment(), e.getDesignation());
+            System.out.printf("%-6d %-20s %-16s %s%n", e.getId(), clip(e.getName(), 20),
+                    clip(e.getDepartment(), 16), clip(e.getDesignation(), 25));
         }
+    }
+
+    /** Shortens text wider than its column and marks the cut with three dots. */
+    private static String clip(String value, int width) {
+        if (value.codePointCount(0, value.length()) <= width) return value;
+        return value.substring(0, value.offsetByCodePoints(0, width - 3)) + "...";
     }
 
     private Employee lookup() {

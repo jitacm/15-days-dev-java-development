@@ -24,3 +24,5 @@ Enter values in sequence, pressing Enter after each arrow-separated value. A bla
 | EM16 | Menu recovery | Fresh session | Enter sequence and check menu recovery | x → 0 → 99 → 7 | Enter a whole number • Goodbye. | Passed (replay) |
 | EM17 | End of input | Close standard input at menu | Launch and inspect output | None | Input closed. Goodbye. | Passed (replay) |
 | EM18 | Exit | Fresh session | Enter sequence and check exit | 7 | Goodbye. | Passed (replay) |
+| EM19 | Clipped directory text | Fresh session | Enter sequence and check that only the list is shortened | 1 → Ira → IT → Principal Platform Engineer → 500 → 0000000222 → 2024-01-01 → 2 → 3 → 1011 → 7 | Principal Platform Eng... • IT \| Principal Platform Engineer | Passed (Windows, OpenJDK 17) |
+| EM20 | Exact column width | Fresh session | Enter sequence and check a 25-character title | 1 → Ira → IT → Senior Software Developer → 500 → 0000000222 → 2024-01-01 → 2 → 7 | Senior Software Developer | Passed (Windows, OpenJDK 17) |

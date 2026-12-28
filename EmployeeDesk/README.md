@@ -227,7 +227,7 @@ An IDE is optional. Use EmployeeDesk as the working directory in every run confi
 | Choice | Action | What to enter or expect |
 |---|---|---|
 | 1 | Add employee | Enter name, department, designation, monthly salary, ten contact digits and joining date in YYYY-MM-DD format. |
-| 2 | View all employees | Read the directory in registration order. Long text is clipped in this table. |
+| 2 | View all employees | Read the directory in registration order. Text wider than its column ends with `...`. Use Search employee for the full value. |
 | 3 | Search employee | Supply a numeric ID to see full contact and joining details. |
 | 4 | Update designation | Enter an ID and new title. Confirm with 1 or keep the old value with 2. |
 | 5 | View employee salary | Enter an ID to read monthly pay in INR. |
