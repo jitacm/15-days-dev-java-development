@@ -44,3 +44,12 @@ Roll numbers range from 1 to 99999. Names must contain text. Marks must be whole
 | Save and load records | Restart the program and verify that names with spaces and scores of zero survive. |
 
 Choose one improvement and keep your changes inside this project folder. Include the inputs you tested and the results in your pull request. Your pull request is your submission.
+## Quick Testing Checklist
+
+Before submitting a pull request for GradeBook, verify these basics:
+
+- **Valid range check:** Confirm roll numbers stay between `1` and `99999`, names contain text, and marks are whole numbers between `0` and `100` (inclusive).
+- **Duplicate roll number:** Try adding the same roll number twice (for example, `101`) and confirm the duplicate is rejected without overwriting the existing student's record.
+- **Average calculation:** Verify the class average updates accurately after adding or editing marks (for example, `82` and `91` average to `86.50/100`).
+- **Empty register handling:** Check that viewing or deleting records handles an empty register cleanly without crashing.
+- **In-memory reset:** Remember that records stay in memory until you exit via option `3`.
