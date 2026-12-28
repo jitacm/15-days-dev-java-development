@@ -44,6 +44,10 @@ public class EmployeeService {
         String role = in.text("Designation");
         BigDecimal salary = in.positive("Monthly salary (INR)", 2).setScale(2);
         String phone = in.digits("Contact", 10);
+        while (contactExists(phone)) {
+            System.out.println("That contact number is already registered.");
+            phone = in.digits("Contact", 10);
+        }
         LocalDate joined;
         while (true) {
             try {
@@ -56,6 +60,10 @@ public class EmployeeService {
         }
         employees.add(new Employee(nextId++, name, team, role, salary, phone, joined));
         System.out.println("Registered employee " + (nextId - 1));
+    }
+
+    private boolean contactExists(String phone) {
+        return employees.stream().anyMatch(e -> e.getContact().equals(phone));
     }
 
     public void list() {
