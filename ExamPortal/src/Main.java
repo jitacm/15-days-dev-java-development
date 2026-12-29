@@ -23,8 +23,9 @@ public class Main {
                         3. Examination instructions
                         4. Start examination
                         5. View latest result
-                        6. Exit""");
-                switch (in.number("Choice", 1, 6)) {
+                        6. Exit
+                        7. Review answers""");
+                switch (in.number("Choice", 1, 7)) {
                     case 1 -> service.register();
                     case 2 -> service.details();
                     case 3 -> service.instructions();
@@ -34,6 +35,7 @@ public class Main {
                         System.out.println("Goodbye.");
                         return;
                     }
+                    case 7 -> service.review();
                 }
             }
         } catch (IOException error) {
