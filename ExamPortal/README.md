@@ -68,7 +68,7 @@ Main owns the Scanner and dispatches numbered actions. InputHelper supplies vali
 - `Student` — Registered learner for the session.
 - `Question` — One prompt and its four choices.
 - `Exam` — The fixed practice paper.
-- `Result` — Score for the current learner.
+- `Result` — Submitted answers and marks for the current learner.
 
 ## Application Workflow
 
@@ -111,10 +111,12 @@ classDiagram
     }
     class Result {
         -String studentId
-        -int total
-        -int correct
+        -Exam exam
+        -ListString answers
+        +isCorrect() boolean
         +incorrect() int
         +percentage() double
+        +bySubject() Map
     }
     class Student {
         -String id
@@ -133,6 +135,7 @@ classDiagram
         +instructions() void
         +start() void
         +result() void
+        +review() void
     }
     class InputHelper {
         -Scanner scanner
@@ -165,8 +168,8 @@ Methods show names and return types. Parameters, constructors and simple getters
 | Exam | title | `String` | Paper name | CS practice |
 | Exam | questions | `ArrayList<Question>` | Paper items | Q01 to Q10 |
 | Result | studentId | `String` | Learner reference | S1 |
-| Result | total | `int` | Question count | 10 |
-| Result | correct | `int` | Marks earned | 8 |
+| Result | exam | `Exam` | Paper that was answered | CS1 |
+| Result | answers | `List<String>` | Submitted letters in paper order | B, A, D |
 
 ## Project Folder Structure
 
@@ -182,6 +185,7 @@ ExamPortal/
     data/sample_data.csv
     assets/banner.svg
     assets/badges.svg
+    tests/ReviewTest.java
     tests/TEST_CASES.md
     CONTRIBUTING.md
     README.md
@@ -195,13 +199,14 @@ ExamPortal/
 | [src/Main.java](src/Main.java) | Runs the ExamPortal terminal session. |
 | [src/model/Exam.java](src/model/Exam.java) | The fixed practice paper. |
 | [src/model/Question.java](src/model/Question.java) | One prompt and its four choices. |
-| [src/model/Result.java](src/model/Result.java) | Score for the current learner. |
+| [src/model/Result.java](src/model/Result.java) | Submitted answers, total marks and marks by subject. |
 | [src/model/Student.java](src/model/Student.java) | Registered learner for the session. |
 | [src/service/ExamService.java](src/service/ExamService.java) | Register for a ten-question computer science practice paper. |
 | [src/util/InputHelper.java](src/util/InputHelper.java) | Reads whole lines so numeric input never leaves a newline behind. |
 | [data/sample_data.csv](data/sample_data.csv) | Thirty original questions across Java, networks, operating systems, DBMS and data structures. Use eight unquoted comma-separated fields with no embedded commas. IDs must be unique, options nonempty and keys uppercase A through D. |
 | [assets/banner.svg](assets/banner.svg) | Local project artwork. |
 | [assets/badges.svg](assets/badges.svg) | Local technology and platform badges. |
+| [tests/ReviewTest.java](tests/ReviewTest.java) | Automated checks for the answer review. |
 | [tests/TEST_CASES.md](tests/TEST_CASES.md) | Manual scripts and recorded verification. |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Proposals, conventions and review process. |
 | [README.md](README.md) | Build and application guide. |
@@ -214,6 +219,7 @@ ExamPortal/
 - Examination instructions
 - Start examination
 - View latest result
+- Review answers and marks by subject
 
 Register for a ten-question computer science practice paper. Records created during a run live in memory.
 
@@ -269,9 +275,18 @@ An IDE is optional. Use ExamPortal as the working directory in every run configu
 | 4 | Start examination | Submit ten letters individually. Lowercase is accepted. |
 | 5 | View latest result | Read correct and incorrect counts, marks and percentage for the selected ID. |
 | 6 | Exit | End the session and discard in-memory changes. |
+| 7 | Review answers | Compare each answer with the key and see marks by subject. Available after the exam. |
 
 
 Register S1, Ira and CSE. Read option 3 and start with 4. Submit A through D choices at the prompts. Use 5 to review the result. Register a different ID to switch learners.
+
+Part of a review looks like this. One learner's review shows the answer key, so clear the screen before another learner starts.
+
+```text
+1. [Java] Which keyword introduces a Java class declaration?
+   Your answer A. new | Wrong
+   Correct answer B. class
+```
 
 ## Sample Input and Output
 
@@ -314,6 +329,7 @@ Questions loaded: 30
 4. Start examination
 5. View latest result
 6. Exit
+7. Review answers
 Choice: Student ID: Name: Department: Registered S1
 
 -- Main menu --
@@ -323,6 +339,7 @@ Choice: Student ID: Name: Department: Registered S1
 4. Start examination
 5. View latest result
 6. Exit
+7. Review answers
 Choice: CS1 | CS practice
 10 questions. Enter A, B, C or D. Answers are final.
 Correct +1, incorrect 0. One attempt per student ID per session.
@@ -396,6 +413,7 @@ Marks 10/10 | 100.00%
 4. Start examination
 5. View latest result
 6. Exit
+7. Review answers
 Choice: Goodbye.
 ```
 
@@ -423,9 +441,10 @@ Questions loaded: 30
 4. Start examination
 5. View latest result
 6. Exit
-Choice: Enter a whole number from 1 to 6.
-Choice: Enter a whole number from 1 to 6.
-Choice: Enter a whole number from 1 to 6.
+7. Review answers
+Choice: Enter a whole number from 1 to 7.
+Choice: Enter a whole number from 1 to 7.
+Choice: Enter a whole number from 1 to 7.
 Choice: Goodbye.
 ```
 </details>
@@ -462,6 +481,13 @@ The application reads this file at startup. Run from the project root. Changes e
 A missing file, bad header, duplicate question, invalid letter key or fewer than ten rows stops startup with a message. Correct the file and restart. Invalid answers in a running exam are retried. Blank input is retried. Nonnumeric menu entries and out-of-range choices produce a range hint. Closing standard input ends the session cleanly.
 
 ## Testing Instructions
+
+Run the automated review checks from the project folder.
+
+```sh
+javac --release 17 -Xlint:all -d out -sourcepath src tests/ReviewTest.java
+java -cp out ReviewTest
+```
 
 Build with the strict command and launch Main in a fresh process for each row of [the test matrix](tests/TEST_CASES.md). Follow the input order and compare the result with the expected fragments. Record the OS, JDK and any differences. For damaged-bank checks work on a copy and restore the CSV before the next run.
 

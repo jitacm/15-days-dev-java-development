@@ -84,7 +84,7 @@ public class ExamService {
             return;
         }
         instructions();
-        int correct = 0;
+        ArrayList<String> answers = new ArrayList<>();
         for (int i = 0; i < exam.maximum(); i++) {
             Question q = exam.question(i);
             System.out.printf("%n%d. [%s] %s%n", i + 1, q.getSubject(), q.getPrompt());
@@ -95,9 +95,9 @@ public class ExamService {
             while (!answer.matches("[A-D]")) {
                 answer = in.text("Use A, B, C or D").toUpperCase(Locale.ROOT);
             }
-            if (q.getAnswer().equals(answer)) correct++;
+            answers.add(answer);
         }
-        results.put(current.getId(), new Result(current.getId(), exam.maximum(), correct));
+        results.put(current.getId(), new Result(current.getId(), exam, answers));
         result();
     }
 
@@ -110,5 +110,32 @@ public class ExamService {
         }
         System.out.printf(Locale.ROOT, "Student %s | Correct %d | Incorrect %d%nMarks %d/%d | %.2f%%%n",
                 r.getStudentId(), r.getCorrect(), r.incorrect(), r.getCorrect(), r.getTotal(), r.percentage());
+    }
+
+    /** Compare every submitted answer with the key, then total the marks by subject. */
+    public void review() {
+        if (!ready()) return;
+        Result r = results.get(current.getId());
+        if (r == null) {
+            System.out.println("No result yet.");
+            return;
+        }
+        System.out.println("Answer review | Student " + r.getStudentId());
+        for (int i = 0; i < r.getTotal(); i++) {
+            Question q = r.getExam().question(i);
+            boolean correct = r.isCorrect(i);
+            System.out.println((i + 1) + ". [" + q.getSubject() + "] " + q.getPrompt());
+            System.out.println("   Your answer " + choice(q, r.getAnswer(i))
+                    + (correct ? " | Correct" : " | Wrong"));
+            if (!correct) System.out.println("   Correct answer " + choice(q, q.getAnswer()));
+        }
+        System.out.println("Marks by subject");
+        r.bySubject().forEach((subject, score) ->
+                System.out.println(subject + " " + score.correct() + "/" + score.total()));
+        System.out.println("Total " + r.getCorrect() + "/" + r.getTotal());
+    }
+
+    private static String choice(Question question, String letter) {
+        return letter + ". " + question.getOptions()["ABCD".indexOf(letter)];
     }
 }

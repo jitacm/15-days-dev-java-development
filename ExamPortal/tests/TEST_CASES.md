@@ -26,3 +26,5 @@ Enter values in sequence, pressing Enter after each arrow-separated value. A bla
 | EX18 | Menu recovery | Fresh session | Enter sequence and check menu recovery | x → 0 → 99 → 6 | Enter a whole number • Goodbye. | Passed (replay) |
 | EX19 | End of input | Close standard input at menu | Launch and inspect output | None | Input closed. Goodbye. | Passed (replay) |
 | EX20 | Exit | Fresh session | Enter sequence and check exit | 6 | Goodbye. | Passed (replay) |
+| EX21 | Answer review | Fresh session | Enter sequence and check answer review | 1 → S1 → Ira → CSE → 4 → A → A → A → A → A → A → A → A → A → A → 7 → 6 | Your answer A. new \| Wrong • Correct answer B. class • Networks 1/2 • Total 3/10 | Passed (replay on Windows) |
+| EX22 | Review before attempt | Fresh session | Enter sequence and check review before attempt | 7 → 1 → S1 → Ira → CSE → 7 → 6 | Register a student first • No result yet | Passed (replay on Windows) |
