@@ -26,3 +26,6 @@ Enter values in sequence, pressing Enter after each arrow-separated value. A bla
 | EX18 | Menu recovery | Fresh session | Enter sequence and check menu recovery | x → 0 → 99 → 6 | Enter a whole number • Goodbye. | Passed (replay) |
 | EX19 | End of input | Close standard input at menu | Launch and inspect output | None | Input closed. Goodbye. | Passed (replay) |
 | EX20 | Exit | Fresh session | Enter sequence and check exit | 6 | Goodbye. | Passed (replay) |
+
+| EX21 | Random paper contains distinct questions | Fresh session with the 30-row bank | Register and start an exam; record the ten displayed question IDs/prompts | 1 → S1 → Ira → CSE → 4 → ten valid answers → 6 | Exactly 10 questions are presented; no question ID appears twice. Different fresh runs may select different questions. | Not run in this change |
+| EX22 | Bank contains exactly ten | Disposable copy with header and exactly ten valid unique rows | Start a fresh session and complete the paper | 1 → S1 → Ira → CSE → 4 → ten valid answers → 6 | All ten available questions are presented once; startup succeeds. | Not run in this change |
