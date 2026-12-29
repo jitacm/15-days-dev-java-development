@@ -22,7 +22,7 @@
 
 ## Project Overview
 
-A learner can practice five computer science topics and see a mark immediately. ExamPortal validates a local bank before the first registration and uses a fixed paper so results are reproducible. Register for a ten-question computer science practice paper.
+A learner can practice five computer science topics and see a mark immediately. ExamPortal validates a local bank before the first registration and selects ten distinct questions at random from the validated bank for each paper. Register for a ten-question computer science practice paper.
 
 ## Problem Statement
 
@@ -59,7 +59,7 @@ Constructors assemble the objects below. Private fields keep record state inside
 return correct * 100.0 / total;
 ```
 
-The first ten rows form the paper. A correct answer earns one mark and a wrong answer earns zero. Incorrect = total − correct. Percentage = 100 × correct ÷ total. Seven correct answers give 7/10 and 70.00%. Invalid letters do not consume questions.
+Ten distinct questions are shuffled from the validated bank to form each paper. The source bank order is unchanged. A correct answer earns one mark and a wrong answer earns zero. Incorrect = total − correct. Percentage = 100 × correct ÷ total. Seven correct answers give 7/10 and 70.00%. Invalid letters do not consume questions.
 
 ## System Architecture
 
@@ -480,7 +480,7 @@ Topic selection, randomized papers and per-attempt histories could support longe
 
 ## Known Limitations
 
-The bank includes the key for local study. Only the first ten questions are served. One result per ID is retained during the session. There is no identity verification.
+The bank includes the key for local study. Ten distinct questions are randomly selected from the validated bank for each paper. A bank with exactly ten valid questions is supported. One result per ID is retained during the session. There is no identity verification.
 
 ## Troubleshooting
 
