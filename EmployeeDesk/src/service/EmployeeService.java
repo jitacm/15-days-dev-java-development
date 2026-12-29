@@ -1,3 +1,4 @@
+
 package service;
 
 import model.*;
@@ -35,7 +36,6 @@ public class EmployeeService {
                 new BigDecimal("54000.00"), "0000000009", LocalDate.parse("2023-09-10")));
         employees.add(new Employee(nextId++, "Ria Ali", "Support", "Coordinator",
                 new BigDecimal("55500.00"), "0000000010", LocalDate.parse("2023-10-10")));
-
     }
 
     public void register() {
@@ -45,38 +45,57 @@ public class EmployeeService {
         BigDecimal salary = in.positive("Monthly salary (INR)", 2).setScale(2);
         String phone = in.digits("Contact", 10);
         LocalDate joined;
+
         while (true) {
+            String rawDate = in.text("Joining date (YYYY-MM-DD)");
+
             try {
-                joined = LocalDate.parse(in.text("Joining date (YYYY-MM-DD)"));
-                if (joined.getYear() > 0 && !joined.isAfter(LocalDate.now())) break;
+                joined = LocalDate.parse(rawDate);
             } catch (DateTimeParseException invalid) {
-                // Retry dates that do not exist on the calendar.
+                System.out.println(
+                        "Invalid calendar date. Check the month, day, and leap year. Try again.");
+                continue;
             }
-            System.out.println("Enter a valid date from year 1 through today.");
+
+            if (joined.isAfter(LocalDate.now())) {
+                System.out.println(
+                        "Future joining date is not allowed. Enter today or an earlier date.");
+                continue;
+            }
+
+            break;
         }
+
         employees.add(new Employee(nextId++, name, team, role, salary, phone, joined));
         System.out.println("Registered employee " + (nextId - 1));
     }
 
     public void list() {
-        System.out.printf("%-6s %-20s %-16s %s%n", "ID", "Name", "Department", "Designation");
+        System.out.printf("%-6s %-20s %-16s %s%n",
+                "ID", "Name", "Department", "Designation");
+
         for (Employee e : employees) {
-            System.out.printf("%-6d %-20.20s %-16.16s %.25s%n", e.getId(), e.getName(),
-                    e.getDepartment(), e.getDesignation());
+            System.out.printf("%-6d %-20.20s %-16.16s %.25s%n",
+                    e.getId(), e.getName(), e.getDepartment(), e.getDesignation());
         }
     }
 
     private Employee lookup() {
         int id = in.number("Employee ID", 1, Integer.MAX_VALUE);
+
         for (Employee e : employees) {
-            if (e.getId() == id) return e;
+            if (e.getId() == id) {
+                return e;
+            }
         }
+
         System.out.println("Employee not found.");
         return null;
     }
 
     public void search() {
         Employee e = lookup();
+
         if (e != null) {
             System.out.printf("%d | %s | %s | %s%nContact: %s | Joined: %s%n",
                     e.getId(), e.getName(), e.getDepartment(), e.getDesignation(),
@@ -87,8 +106,10 @@ public class EmployeeService {
     public void update() {
         Employee e = lookup();
         if (e == null) return;
+
         System.out.println("Current designation: " + e.getDesignation());
         String title = in.text("New designation");
+
         if (in.number("Save change? 1 Yes / 2 No", 1, 2) == 1) {
             e.setDesignation(title);
             System.out.println("Updated designation to " + title);
@@ -99,7 +120,10 @@ public class EmployeeService {
 
     public void salary() {
         Employee e = lookup();
-        if (e != null) System.out.println(e.getName() + " | Monthly INR " + e.getSalary());
+
+        if (e != null) {
+            System.out.println(e.getName() + " | Monthly INR " + e.getSalary());
+        }
     }
 
     public void count() {
