@@ -20,7 +20,7 @@ public class ExamService {
         this.in = in;
     }
 
-    /** Validate the whole bank before offering the fixed practice paper. */
+    /** Validate the whole bank, then select a shuffled ten-question paper. */
     public void load() throws IOException {
         ArrayList<Question> bank = new ArrayList<>();
         HashSet<String> ids = new HashSet<>();
@@ -44,7 +44,9 @@ public class ExamService {
             }
         }
         if (bank.size() < 10) throw new IOException("Need at least 10 questions");
-        exam = new Exam("CS1", "CS practice", new ArrayList<>(bank.subList(0, 10)));
+        ArrayList<Question> paper = new ArrayList<>(bank);
+        Collections.shuffle(paper);
+        exam = new Exam("CS1", "CS practice", new ArrayList<>(paper.subList(0, 10)));
         System.out.println("Questions loaded: " + bank.size());
     }
 
