@@ -1,3 +1,4 @@
+
 package services;
 
 import java.io.IOException;
@@ -5,12 +6,15 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
 import models.Event;
@@ -18,7 +22,7 @@ import models.Shipment;
 import models.Stage;
 import utils.Store;
 
-/** Validate journal entries before committing them and index shipments by ID. */
+/** Validate journal entries and provide shipment search and analytics. */
 public final class Dispatch {
   private final Map<String, Shipment> shipments = new LinkedHashMap<>();
   private final Store store;
@@ -61,7 +65,8 @@ public final class Dispatch {
             .add(rate("distance").multiply(positive(km)));
     if (type.equals("EXPRESS"))
       value = value.multiply(BigDecimal.ONE.add(rate("expressPercent").movePointLeft(2)));
-    else if (!type.equals("STANDARD")) throw new IllegalArgumentException("Unknown delivery type");
+    else if (!type.equals("STANDARD"))
+      throw new IllegalArgumentException("Unknown delivery type");
     return value.setScale(2, RoundingMode.HALF_UP);
   }
 
@@ -73,6 +78,103 @@ public final class Dispatch {
 
   public Collection<Shipment> all() {
     return List.copyOf(shipments.values());
+  }
+
+  /**
+   * Search shipments using text, current status and delivery type.
+   * Blank filters are ignored.
+   */
+  public List<Shipment> search(String query, Stage status, String type) {
+    String term = query == null ? "" : query.strip().toLowerCase(Locale.ROOT);
+    String deliveryType = type == null ? "" : type.strip().toUpperCase(Locale.ROOT);
+
+    if (!deliveryType.isEmpty()
+        && !deliveryType.equals("ALL")
+        && !deliveryType.equals("STANDARD")
+        && !deliveryType.equals("EXPRESS")) {
+      throw new IllegalArgumentException("Unknown delivery type filter.");
+    }
+
+    return shipments.values().stream()
+        .filter(p ->
+            term.isEmpty()
+                || p.id().toLowerCase(Locale.ROOT).contains(term)
+                || p.sender().toLowerCase(Locale.ROOT).contains(term)
+                || p.receiver().toLowerCase(Locale.ROOT).contains(term)
+                || p.source().toLowerCase(Locale.ROOT).contains(term)
+                || p.destination().toLowerCase(Locale.ROOT).contains(term))
+        .filter(p -> status == null || p.current().status() == status)
+        .filter(p ->
+            deliveryType.isEmpty()
+                || deliveryType.equals("ALL")
+                || p.type().equalsIgnoreCase(deliveryType))
+        .toList();
+  }
+
+  // Delivery Performance Analytics
+
+  /** Returns the number of shipments currently delivered. */
+  public long deliveredCount() {
+    return shipments.values().stream()
+        .filter(s -> s.current().status() == Stage.DELIVERED)
+        .count();
+  }
+
+  /** Returns shipments that are currently in progress. */
+  public long activeCount() {
+    return shipments.values().stream()
+        .filter(s -> {
+          Stage status = s.current().status();
+          return status != Stage.DELIVERED && status != Stage.DELIVERY_FAILED;
+        })
+        .count();
+  }
+
+  /** Returns shipments whose latest status is delivery failed. */
+  public long failedDeliveryCount() {
+    return shipments.values().stream()
+        .filter(s -> s.current().status() == Stage.DELIVERY_FAILED)
+        .count();
+  }
+
+  /** Counts all OUT_FOR_DELIVERY events across shipments. */
+  public long totalDeliveryAttempts() {
+    return shipments.values().stream()
+        .mapToLong(s -> s.history().stream()
+            .filter(e -> e.status() == Stage.OUT_FOR_DELIVERY)
+            .count())
+        .sum();
+  }
+
+  /** Counts all failed delivery events across shipments. */
+  public long totalFailedAttempts() {
+    return shipments.values().stream()
+        .mapToLong(s -> s.history().stream()
+            .filter(e -> e.status() == Stage.DELIVERY_FAILED)
+            .count())
+        .sum();
+  }
+
+  /**
+   * Calculates average time from booking to successful delivery.
+   * Returns empty when no shipment has been delivered.
+   */
+  public Optional<Duration> averageDeliveryTime() {
+    List<Duration> durations = shipments.values().stream()
+        .filter(s -> s.current().status() == Stage.DELIVERED)
+        .map(s -> Duration.between(
+            s.history().getFirst().time(),
+            s.current().time()))
+        .toList();
+
+    if (durations.isEmpty()) {
+      return Optional.empty();
+    }
+
+    Duration total = durations.stream()
+        .reduce(Duration.ZERO, Duration::plus);
+
+    return Optional.of(total.dividedBy(durations.size()));
   }
 
   public Shipment book(
@@ -119,12 +221,16 @@ public final class Dispatch {
       throw new IllegalArgumentException("Empty field");
     String id = f[1];
     Shipment updated;
-    if (!id.matches("PT[1-9][0-9]{4,8}")) throw new IllegalArgumentException("Invalid ID");
+    if (!id.matches("PT[1-9][0-9]{4,8}"))
+      throw new IllegalArgumentException("Invalid ID");
     int key = Integer.parseInt(id.substring(2));
     if (f[0].equals("B") && f.length == 13) {
-      if (shipments.containsKey(id) || !f[3].matches("[0-9]{10}") || !f[5].matches("[0-9]{10}"))
+      if (shipments.containsKey(id)
+          || !f[3].matches("[0-9]{10}")
+          || !f[5].matches("[0-9]{10}"))
         throw new IllegalArgumentException("Duplicate ID or contact is not ten digits.");
-      if (!Set.of("STANDARD", "EXPRESS").contains(f[10]) || !f[11].matches("[0-9]+[.][0-9]{2}"))
+      if (!Set.of("STANDARD", "EXPRESS").contains(f[10])
+          || !f[11].matches("[0-9]+[.][0-9]{2}"))
         throw new IllegalArgumentException("Invalid charge or service");
       updated =
           new Shipment(
@@ -139,7 +245,12 @@ public final class Dispatch {
               positive(f[9]),
               f[10],
               new BigDecimal(f[11]),
-              List.of(new Event(LocalDateTime.parse(f[12]), Stage.BOOKED, f[6], "Registered")));
+              List.of(
+                  new Event(
+                      LocalDateTime.parse(f[12]),
+                      Stage.BOOKED,
+                      f[6],
+                      "Registered")));
     } else if (f[0].equals("M") && f.length == 6) {
       var old = find(id);
       var event = new Event(LocalDateTime.parse(f[2]), Stage.valueOf(f[3]), f[4], f[5]);
@@ -148,7 +259,9 @@ public final class Dispatch {
         throw new InvalidStatusException(
             "Invalid transition or time from " + old.current().status());
       updated = old.with(event);
-    } else throw new IllegalArgumentException("Unknown journal record");
+    } else {
+      throw new IllegalArgumentException("Unknown journal record");
+    }
     if (save) store.append(f);
     last = Math.max(last, key);
     shipments.put(id, updated);
