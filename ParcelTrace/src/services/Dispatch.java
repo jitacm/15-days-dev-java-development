@@ -23,12 +23,22 @@ public final class Dispatch {
   private final Map<String, Shipment> shipments = new LinkedHashMap<>();
   private final Store store;
   private final Properties rates = new Properties();
+  private final int maxAttempts;
   private int last = 10000;
 
   public Dispatch(Path file) throws IOException {
-    try (var r = Files.newBufferedReader(Path.of("data/rates.txt"))) {
+    this(file, Path.of("data/rates.txt"));
+  }
+
+  /** Load the journal and the settings file that holds the rates and the attempt limit. */
+  public Dispatch(Path file, Path settings) throws IOException {
+    try (var r = Files.newBufferedReader(settings)) {
       rates.load(r);
     }
+    String limit = rates.getProperty("maxAttempts", "3");
+    if (!limit.matches("[1-9][0-9]?"))
+      throw new IllegalArgumentException("maxAttempts must be a whole number from 1 to 99.");
+    maxAttempts = Integer.parseInt(limit);
     store = new Store(file, Path.of("data/shipments.csv"));
     int line = 0;
     for (String entry : store.entries()) {
@@ -106,7 +116,27 @@ public final class Dispatch {
         true);
   }
 
+  public int maxAttempts() {
+    return maxAttempts;
+  }
+
+  /** Stages that can be recorded now. The attempt limit removes a further delivery run. */
+  public List<Stage> nextStages(Shipment s) {
+    return Arrays.stream(Stage.values())
+        .filter(s.current().status()::allows)
+        .filter(next -> next != Stage.OUT_FOR_DELIVERY || s.attempts() < maxAttempts)
+        .toList();
+  }
+
+  /**
+   * Record a handoff. The attempt limit is checked here and not while the journal is replayed, so
+   * lowering the limit never makes an existing journal unreadable.
+   */
   public Shipment move(String id, Stage stage, String place, String note) throws IOException {
+    var s = find(id);
+    if (s.current().status().allows(stage) && !nextStages(s).contains(stage))
+      throw new InvalidStatusException(
+          "Attempt limit reached (" + s.attempts() + " of " + maxAttempts + "). Record RETURNING.");
     return apply(
         new String[] {
           "M", id, LocalDateTime.now().toString(), stage.name(), place, note.isBlank() ? "-" : note

@@ -3,7 +3,6 @@ package ui;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.file.Path;
-import java.util.Arrays;
 import java.util.NoSuchElementException;
 import models.Shipment;
 import models.Stage;
@@ -46,6 +45,11 @@ public class ConsoleUI {
     }
   }
 
+  private void attempts(Shipment p) {
+    if (p.attempts() > 0)
+      System.out.println("Delivery attempts: " + p.attempts() + " of " + desk.maxAttempts());
+  }
+
   private void action(int choice) throws Exception {
     switch (choice) {
       case 1 -> {
@@ -77,16 +81,20 @@ public class ConsoleUI {
             p.km(),
             p.type(),
             p.fee());
+        attempts(p);
         for (var e : p.history())
           System.out.printf("%-29s %-17s %-15s %s%n", e.time(), e.status(), e.location(), e.note());
       }
       case 3 -> {
         var p = desk.find(in.id("Tracking ID"));
-        var choices = Arrays.stream(Stage.values()).filter(p.current().status()::allows).toList();
+        var choices = desk.nextStages(p);
         if (choices.isEmpty()) {
-          System.out.println("Delivered. Tracking closed.");
+          System.out.println(
+              (p.current().status() == Stage.RETURNED ? "Returned to sender." : "Delivered.")
+                  + " Tracking closed.");
           return;
         }
+        attempts(p);
         System.out.println("Current: " + p.current().status() + " | Allowed: " + choices);
         Stage next = Stage.valueOf(in.id("New status"));
         String place = in.text("Location"), note = in.read("Remarks (optional)");

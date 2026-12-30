@@ -10,7 +10,7 @@
 
 ## Project overview
 
-A dispatch clerk can quote a new shipment, trace its last physical scan and follow a failed attempt through redelivery. The local journal gives another operator the same timeline after a restart.
+A dispatch clerk can quote a new shipment, trace its last physical scan and follow a failed attempt through redelivery or back to the sender. The local journal gives another operator the same timeline after a restart.
 
 ## Problem statement
 
@@ -66,7 +66,9 @@ D --> E[IN_TRANSIT]
 E --> F[OUT_FOR_DELIVERY]
 F --> G[DELIVERED]
 F --> H[DELIVERY_FAILED]
-H --> F
+H -->|attempts left| F
+H --> I[RETURNING]
+I --> J[RETURNED]
 ```
 
 ## UML class diagram
@@ -97,6 +99,7 @@ class Shipment {
     +BigDecimal fee
     +List history
     +current()
+    +attempts()
     +with()
 }
 class Stage {
@@ -106,17 +109,21 @@ class Stage {
     OUT_FOR_DELIVERY
     DELIVERED
     DELIVERY_FAILED
+    RETURNING
+    RETURNED
     +allows()
 }
 class Dispatch {
     -Map shipments
     -Store store
     -Properties rates
+    -int maxAttempts
     -int last
     +price()
     +find()
     +all()
     +book()
+    +nextStages()
     +move()
 }
 class InvalidStatusException
@@ -220,7 +227,7 @@ tests/
 | [Main.java](src/Main.java) | Set locale, open the terminal session and handle startup errors. |
 | [Event.java](src/models/Event.java) | A location and status recorded at a local time. |
 | [Shipment.java](src/models/Shipment.java) | Booking details and the append-only handoff sequence. |
-| [Stage.java](src/models/Stage.java) | Legal courier handoffs, including a retry after failed delivery. |
+| [Stage.java](src/models/Stage.java) | Legal courier handoffs, including a retry or a return after failed delivery. |
 | [Dispatch.java](src/services/Dispatch.java) | Validate journal entries before committing them and index shipments by ID. |
 | [InvalidStatusException.java](src/services/InvalidStatusException.java) | A rejected handoff leaves the previous shipment intact. |
 | [ConsoleUI.java](src/ui/ConsoleUI.java) | Render the console, prompt for values and dispatch validated menu choices. |
@@ -231,8 +238,8 @@ tests/
 ## Implemented features
 
 - **Register New Parcel** — Enter the sender and ten digits, then receiver and ten digits. Supply origin, destination, kg, km and STANDARD or EXPRESS. Record the printed ID.
-- **Track Parcel** — Enter PT10001 to inspect both contacts, the quote and the complete event history. The last row is the current location.
-- **Update Shipment Status** — Enter a tracking ID. Type an allowed status exactly as displayed, a location and optional remarks. Confirm with y.
+- **Track Parcel** — Enter PT10001 to inspect both contacts, the quote and the complete event history. The last row is the current location. Delivery attempts are shown against the limit.
+- **Update Shipment Status** — Enter a tracking ID. After a failed delivery, choose another attempt or a return. Only a return is offered once the attempt limit is reached. Type an allowed status exactly as displayed, a location and optional remarks. Confirm with y.
 - **View All Shipments** — Compare origins, destinations, current stages and INR charges across bookings.
 - **View Shipment Summary** — Inspect the registered count, counts per current state and sum of all fees.
 
@@ -314,6 +321,8 @@ IN_TRANSIT         3
 OUT_FOR_DELIVERY   2
 DELIVERED          2
 DELIVERY_FAILED    2
+RETURNING          0
+RETURNED           0
 Total INR 9371.00
 
 Choice: Goodbye.
@@ -321,7 +330,9 @@ Choice: Goodbye.
 
 ## Algorithms and business logic
 
-The demonstration rate is INR 50 plus 20 per kg plus 0.50 per km. EXPRESS adds 30 percent to the subtotal. For 2 kg over 100 km, 50 + 40 + 50 gives INR 140.00 or INR 182.00 express. Edit data/rates.txt before launching to change base, weight, distance or expressPercent. Earlier fees are read from the journal. A DELIVERED event is terminal. The current time must not precede the last scan.
+The demonstration rate is INR 50 plus 20 per kg plus 0.50 per km. EXPRESS adds 30 percent to the subtotal. For 2 kg over 100 km, 50 + 40 + 50 gives INR 140.00 or INR 182.00 express. Edit data/rates.txt before launching to change base, weight, distance or expressPercent. Earlier fees are read from the journal. DELIVERED and RETURNED events are terminal.
+
+Each OUT_FOR_DELIVERY event counts as one delivery attempt. `maxAttempts` in data/rates.txt sets the limit, from 1 to 99, and is 3 when the line is missing. After the last failed attempt the parcel can only move to RETURNING and then RETURNED. The limit applies to new events and not to stored ones, so a journal still opens after the limit is lowered. A return does not change the fee. The current time must not precede the last scan.
 
 ```text
 fee = base + kg * weightRate + km * distanceRate
@@ -378,6 +389,7 @@ For manual verification, use a fresh copy for each sequence and compare the outp
 |---|---|
 | 2 → PT10001 | The initial record shows Nagpur, BOOKED and INR 415.00. |
 | 3 → PT10006 → OUT_FOR_DELIVERY → Mumbai → Retry → y | The failed delivery accepts another attempt. Search PT10006 after restart. |
+| 3 → PT10012 → RETURNING → Delhi → Enter → y, then 3 → PT10012 → RETURNED → Mumbai → Enter → y | The parcel is closed. Choosing 3 → PT10012 again shows `Returned to sender. Tracking closed.` |
 
 
 [Full terminal replay](docs/session.md)
@@ -398,6 +410,14 @@ For manual verification, use a fresh copy for each sequence and compare the outp
 **Why is the fee unchanged after editing prices?**
 
 Rates apply during registration. The B row stores the amount already quoted.
+
+**Why can I no longer choose OUT_FOR_DELIVERY?**
+
+The parcel has used all its delivery attempts. Record RETURNING, or raise maxAttempts in data/rates.txt and restart.
+
+**Can an older copy of ParcelTrace open my journal?**
+
+Only while no parcel has a RETURNING or RETURNED event. Older copies do not know these stages and stop at that line.
 
 **Why did a new location fail?**
 

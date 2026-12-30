@@ -117,6 +117,8 @@ IN_TRANSIT         3
 OUT_FOR_DELIVERY   2
 DELIVERED          2
 DELIVERY_FAILED    2
+RETURNING          0
+RETURNED           0
 Total INR 9371.00
 
 -- ParcelTrace --

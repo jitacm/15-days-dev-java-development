@@ -2,7 +2,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.Arrays;
 import java.util.Comparator;
+import java.util.List;
 import models.Stage;
 import services.Dispatch;
 
@@ -29,6 +31,66 @@ public class Checks {
     throw new AssertionError(title);
   }
 
+  static void fail(Dispatch desk, String id) throws Exception {
+    desk.move(id, Stage.OUT_FOR_DELIVERY, "B", "");
+    desk.move(id, Stage.DELIVERY_FAILED, "B", "Nobody home");
+  }
+
+  static Path settings(Path folder, String name, String extra) throws IOException {
+    var lines = Files.readAllLines(Path.of("data/rates.txt"));
+    lines.removeIf(line -> line.startsWith("maxAttempts"));
+    if (!extra.isEmpty()) lines.add(extra);
+    return Files.write(folder.resolve(name), lines);
+  }
+
+  /** PT10006 is a sample parcel whose first delivery attempt has failed. */
+  static void returns(Path tmp) throws Exception {
+    var path = tmp.resolve("returns.csv");
+    var desk = new Dispatch(path);
+    String id = "PT10006";
+    check(desk.find(id).attempts() == 1, "sample attempt counted");
+    check(
+        desk.nextStages(desk.find(id)).equals(List.of(Stage.OUT_FOR_DELIVERY, Stage.RETURNING)),
+        "retry or return offered");
+    rejects(() -> desk.move(id, Stage.RETURNED, "A", ""), "return cannot skip a step");
+    fail(desk, id);
+    fail(desk, id);
+    check(desk.find(id).attempts() == 3, "three attempts");
+    check(
+        desk.nextStages(desk.find(id)).equals(List.of(Stage.RETURNING)),
+        "only return offered at the limit");
+    byte[] saved = Files.readAllBytes(path);
+    rejects(() -> desk.move(id, Stage.OUT_FOR_DELIVERY, "B", ""), "fourth attempt refused");
+    check(
+        Arrays.equals(saved, Files.readAllBytes(path)) && desk.find(id).attempts() == 3,
+        "refused attempt changes nothing");
+
+    var strict = new Dispatch(path, settings(tmp, "one.txt", "maxAttempts=1"));
+    check(strict.find(id).attempts() == 3, "journal over a lowered limit loads");
+    var loose = new Dispatch(path, settings(tmp, "five.txt", "maxAttempts=5"));
+    check(
+        loose.nextStages(loose.find(id)).contains(Stage.OUT_FOR_DELIVERY),
+        "raised limit allows another attempt");
+    check(
+        new Dispatch(path, settings(tmp, "none.txt", "")).maxAttempts() == 3, "default limit is 3");
+    for (String bad : List.of("0", "-1", "100", "2.5", "two", ""))
+      rejects(
+          () -> new Dispatch(path, settings(tmp, "bad.txt", "maxAttempts=" + bad)),
+          "limit refused: '" + bad + "'");
+
+    desk.move(id, Stage.RETURNING, "B", "Limit reached");
+    rejects(() -> desk.move(id, Stage.OUT_FOR_DELIVERY, "B", ""), "no delivery during a return");
+    var restarted = new Dispatch(path);
+    check(
+        restarted.find(id).current().status() == Stage.RETURNING, "return restored after restart");
+    restarted.move(id, Stage.RETURNED, "A", "");
+    check(restarted.nextStages(restarted.find(id)).isEmpty(), "returned parcel is closed");
+    rejects(() -> restarted.move(id, Stage.DISPATCHED, "A", ""), "closed parcel stays closed");
+    check(
+        restarted.nextStages(restarted.find("PT10003")).equals(List.of(Stage.OUT_FOR_DELIVERY)),
+        "first attempt unaffected");
+  }
+
   public static void main(String[] args) throws Exception {
     Path tmp = Files.createTempDirectory("checks");
     try {
@@ -52,6 +114,7 @@ public class Checks {
           Stage.DELIVERY_FAILED.allows(Stage.OUT_FOR_DELIVERY)
               && !Stage.DELIVERED.allows(Stage.DISPATCHED),
           "retry and final state");
+      returns(tmp);
       Files.writeString(
           path, Files.readAllLines(path).getFirst() + "\n", StandardOpenOption.APPEND);
       rejects(() -> new Dispatch(path), "duplicate rejected");

@@ -26,6 +26,11 @@ public record Shipment(
     return history.getLast();
   }
 
+  /** Number of times the parcel left for the receiver, including an attempt in progress. */
+  public int attempts() {
+    return (int) history.stream().filter(e -> e.status() == Stage.OUT_FOR_DELIVERY).count();
+  }
+
   public Shipment with(Event event) {
     var list = new ArrayList<>(history);
     list.add(event);
