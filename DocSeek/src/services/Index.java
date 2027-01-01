@@ -44,6 +44,7 @@ public class Index {
     safe(index.root);
     if (!Files.isDirectory(index.root) || !Files.isReadable(index.root))
       throw new IOException("Choose a readable directory.");
+
     Files.walkFileTree(
         index.root,
         new SimpleFileVisitor<Path>() {
@@ -90,6 +91,7 @@ public class Index {
     long start = System.nanoTime();
     var index = scan(root);
     var files = index.docs.iterator();
+
     while (files.hasNext()) {
       String id = files.next();
       try {
@@ -102,6 +104,7 @@ public class Index {
         System.out.println("Skipped unreadable file: " + id);
       }
     }
+
     index.millis = (System.nanoTime() - start) / 1000000;
     return index;
   }
@@ -109,6 +112,7 @@ public class Index {
   public List<Hit> search(String query) {
     var terms = new HashSet<>(Text.tokens(query));
     Map<String, Integer> scores = new HashMap<>(), counts = new HashMap<>();
+
     for (String word : terms)
       postings
           .getOrDefault(word, Map.of())
@@ -117,9 +121,37 @@ public class Index {
                 scores.merge(id, n, Integer::sum);
                 counts.merge(id, 1, Integer::sum);
               });
+
     return scores.entrySet().stream()
         .map(e -> new Hit(e.getKey(), counts.get(e.getKey()), e.getValue()))
         .sorted(Comparator.comparingInt(Hit::score).reversed().thenComparing(Hit::path))
+        .toList();
+  }
+
+  /** Search with file type, minimum score, sorting and result limit filters. */
+  public List<Hit> advancedSearch(
+      String query, String fileType, int minimumScore, String sortBy, int limit) {
+
+    if (!Set.of("ALL", ".TXT", ".MD").contains(fileType.toUpperCase(Locale.ROOT)))
+      throw new IllegalArgumentException("Unsupported file type.");
+
+    if (minimumScore < 0 || limit < 1)
+      throw new IllegalArgumentException("Invalid score or result limit.");
+
+    if (!Set.of("SCORE", "NAME").contains(sortBy.toUpperCase(Locale.ROOT)))
+      throw new IllegalArgumentException("Unsupported sorting option.");
+
+    var comparator =
+        sortBy.equalsIgnoreCase("NAME")
+            ? Comparator.comparing(Hit::path, String.CASE_INSENSITIVE_ORDER)
+            : Comparator.comparingInt(Hit::score).reversed().thenComparing(Hit::path);
+
+    return search(query).stream()
+        .filter(h -> fileType.equalsIgnoreCase("ALL")
+            || h.path().toLowerCase(Locale.ROOT).endsWith(fileType.toLowerCase(Locale.ROOT)))
+        .filter(h -> h.score() >= minimumScore)
+        .sorted(comparator)
+        .limit(limit)
         .toList();
   }
 
@@ -128,10 +160,12 @@ public class Index {
       String s = read(id);
       var terms = new HashSet<>(Text.tokens(query));
       var m = Text.WORD.matcher(s);
+
       while (m.find())
         if (terms.contains(m.group().toLowerCase(Locale.ROOT)))
           return s.substring(Math.max(0, m.start() - 35), Math.min(s.length(), m.end() + 68))
               .replaceAll("\\s+", " ");
+
       return "Content changed. Rebuild index.";
     } catch (IOException missing) {
       return "Source unavailable. Rebuild index.";
@@ -142,6 +176,7 @@ public class Index {
     Map<String, Long> totals = new HashMap<>();
     postings.forEach(
         (word, map) -> totals.put(word, map.values().stream().mapToLong(Integer::longValue).sum()));
+
     System.out.printf(
         "Root %s%nDocuments %d | Words %d | Unique %d | Skipped %d | %d ms%n",
         root,
@@ -150,6 +185,7 @@ public class Index {
         totals.size(),
         skipped,
         millis);
+
     totals.entrySet().stream()
         .sorted(
             Map.Entry.<String, Long>comparingByValue()
@@ -162,8 +198,10 @@ public class Index {
   public void save(Path file) throws IOException {
     if (root.toString().matches("(?s).*\\p{Cntrl}.*"))
       throw new IOException("Unsupported folder name");
+
     Files.createDirectories(file.getParent());
     var tmp = Files.createTempFile(file.getParent(), "index", ".tmp");
+
     try {
       try (var writer = Files.newBufferedWriter(tmp)) {
         writer.write(root + "\n" + skipped + "\t" + millis + "\n");
@@ -173,6 +211,7 @@ public class Index {
             writer.write(
                 "W\t" + term.getKey() + "\t" + hit.getKey() + "\t" + hit.getValue() + "\n");
       }
+
       Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
     } finally {
       Files.deleteIfExists(tmp);
@@ -183,30 +222,37 @@ public class Index {
     var lines = Files.readAllLines(file);
     if (lines.size() < 2 || !Path.of(lines.getFirst()).isAbsolute())
       throw new IOException("Invalid index header.");
+
     var index = new Index(Path.of(lines.getFirst()));
     var info = lines.get(1).split("\t");
     if (info.length != 2) throw new IOException("Invalid index statistics");
+
     index.skipped = Integer.parseInt(info[0]);
     index.millis = Long.parseLong(info[1]);
+
     Set<String> known = new HashSet<>();
+
     for (String line : lines.subList(2, lines.size())) {
       var f = line.split("\t", -1);
+
       if (f.length == 2
           && f[0].equals("D")
           && known.add(f[1])
           && supported(Path.of(f[1]))
           && !Path.of(f[1]).isAbsolute()
-          && index.root.resolve(f[1]).normalize().startsWith(index.root)) index.docs.add(f[1]);
-      else if (f.length == 4
+          && index.root.resolve(f[1]).normalize().startsWith(index.root)) {
+        index.docs.add(f[1]);
+      } else if (f.length == 4
           && f[0].equals("W")
           && known.contains(f[2])
-          && Integer.parseInt(f[3]) > 0)
-        index
-            .postings
-            .computeIfAbsent(f[1], k -> new HashMap<>())
+          && Integer.parseInt(f[3]) > 0) {
+        index.postings.computeIfAbsent(f[1], k -> new HashMap<>())
             .put(f[2], Integer.parseInt(f[3]));
-      else throw new IOException("Invalid index row.");
+      } else {
+        throw new IOException("Invalid index row.");
+      }
     }
+
     return index;
   }
 }

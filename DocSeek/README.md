@@ -419,3 +419,24 @@ Read the [development and review workflow](CONTRIBUTING.md).
 ## Acknowledgements
 
 JIT ACM Student Chapter · 15 Days Dev Challenge 2026 · Java Development Domain
+
+## Advanced Search and Filtering
+
+DocSeek supports advanced search options:
+
+- **File Type:** Search all supported files, only `.txt`, or only `.md`.
+- **Minimum Relevance Score:** Exclude results below a chosen score.
+- **Sorting:** Sort results by relevance score or filename.
+- **Result Limit:** Set the maximum number of results (1�100).
+- **Document Preview:** Preview any result from the filtered search list.
+
+### Advanced Search Workflow
+
+1. Build or load a search index.
+2. Select **Advanced Search Documents** from the menu.
+3. Enter search words.
+4. Choose a file type.
+5. Set the minimum relevance score.
+6. Choose relevance or filename sorting.
+7. Set the maximum number of results.
+8. Select a result to preview it.
