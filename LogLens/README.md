@@ -398,3 +398,35 @@ Read the [development and review workflow](CONTRIBUTING.md).
 ## Acknowledgements
 
 JIT ACM Student Chapter · 15 Days Dev Challenge 2026 · Java Development Domain
+## Custom Incident Detection
+
+LogLens supports custom incident detection without changing the original
+configured incident results.
+
+Users can choose:
+- **Error Threshold:** Minimum number of ERROR entries required to qualify.
+- **Time Window:** Time interval in minutes used to detect error bursts.
+
+### How to use
+
+1. Load a log file.
+2. Select menu option `7. Custom Incident Detection`.
+3. Enter the desired error threshold.
+4. Enter the time window in minutes.
+5. View the detected incidents and their details.
+
+### Validation
+
+- Error threshold must be a positive integer.
+- Time window must be between 1 and 1440 minutes.
+- Invalid custom rules are rejected.
+- Custom detection does not overwrite the original incident results.
+
+### Testing
+
+Additional automated checks cover:
+- Custom threshold detection.
+- Exclusive threshold behaviour.
+- Invalid threshold rejection.
+- Invalid time-window rejection.
+- Preservation of original incident results.
